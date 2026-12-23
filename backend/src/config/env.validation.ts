@@ -7,7 +7,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000), // coerce: "4000" (string) → 4000 (number)
   MONGODB_URI: z.string().startsWith('mongodb', 'MONGODB_URI must be a MongoDB connection string'),
   DNS_SERVERS: z.string().optional(), // e.g. "8.8.8.8,1.1.1.1" — fixes Atlas SRV lookup on some Windows networks
-
+  FRONTEND_URL: z.url().default('http://localhost:3000'), // the only website allowed to call this API (CORS)
 });
 
 export type Env = z.infer<typeof envSchema>;
