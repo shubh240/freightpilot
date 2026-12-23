@@ -19,7 +19,15 @@ const STATUSES = Object.keys(STATUS_LABEL) as ShipmentStatus[];
 export default function ShipmentsPage({ searchParams }: PageProps<'/shipments'>) {
   return (
     <div>
-      <h1 className="mb-4 text-2xl font-semibold">Shipments</h1>
+      <div className="mb-4 flex items-center justify-between">
+        <h1 className="text-2xl font-semibold">Shipments</h1>
+        <Link
+          href="/shipments/new"
+          className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+        >
+          + New shipment
+        </Link>
+      </div>
       <Suspense fallback={<TableSkeleton />}>
         <ShipmentsList searchParams={searchParams} />
       </Suspense>

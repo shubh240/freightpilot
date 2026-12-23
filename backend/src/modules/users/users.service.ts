@@ -38,4 +38,13 @@ export class UsersService {
   findAll(): Promise<UserDocument[]> {
     return this.userModel.find().sort({ createdAt: -1 }).exec();
   }
+
+  /** Active shipper companies – only the fields a "pick a customer" dropdown needs */
+  findShippers(): Promise<UserDocument[]> {
+    return this.userModel
+      .find({ role: Role.Shipper, isActive: true })
+      .select('name companyName')
+      .sort({ companyName: 1 })
+      .exec();
+  }
 }

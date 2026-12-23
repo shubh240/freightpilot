@@ -17,6 +17,13 @@ export class UsersController {
     return found;
   }
 
+  /** GET /api/v1/users/shippers – ops/admin pick a customer when booking a shipment */
+  @Roles(Role.Ops, Role.Admin)
+  @Get('shippers')
+  findShippers() {
+    return this.usersService.findShippers();
+  }
+
   /** GET /api/v1/users – admin only */
   @Roles(Role.Admin)
   @Get()

@@ -21,6 +21,10 @@ export default function AppLayout({ children }: LayoutProps<'/'>) {
               <Link href="/shipments" className="hover:text-slate-900">
                 Shipments
               </Link>
+              {/* Role-based link → needs the user → inside Suspense */}
+              <Suspense fallback={null}>
+                <AdminLinks />
+              </Suspense>
             </nav>
           </div>
           {/* Reads the cookie → must be inside Suspense; the rest of the header shows instantly */}
@@ -31,6 +35,16 @@ export default function AppLayout({ children }: LayoutProps<'/'>) {
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
     </div>
+  );
+}
+
+async function AdminLinks() {
+  const user = await getCurrentUser(); // cached: same request as UserMenu → one backend call
+  if (user.role !== 'admin') return null;
+  return (
+    <Link href="/users" className="hover:text-slate-900">
+      Users
+    </Link>
   );
 }
 

@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 import { STATUS_LABEL, StatusBadge } from '@/components/status-badge';
 import { ApiError, apiFetch } from '@/lib/api';
+import { getCurrentUser, isStaff } from '@/lib/auth';
+import { OpsPanel } from './ops-panel';
 import { formatDate, formatDateTime, formatINR, formatWeight } from '@/lib/format';
 import type { Shipment } from '@/lib/types';
 
@@ -31,6 +33,7 @@ async function ShipmentDetail({ params }: Pick<PageProps<'/shipments/[id]'>, 'pa
     if (err instanceof ApiError && (err.status === 404 || err.status === 400)) notFound();
     throw err;
   }
+  const user = await getCurrentUser(); // cached – no extra backend call (header already asked)
 
   const balance = s.freightAmount - s.advancePaid;
 
@@ -76,6 +79,9 @@ async function ShipmentDetail({ params }: Pick<PageProps<'/shipments/[id]'>, 'pa
           )}
         </Card>
       </div>
+
+      {/* key = status → after a change the forms start fresh with the new options */}
+      {isStaff(user) && <OpsPanel key={s.status} shipment={s} />}
 
       <Card title="Timeline">
         <ol className="relative ml-2 border-l border-slate-200">
