@@ -16,6 +16,7 @@ import { Model } from 'mongoose';
 import { AppModule } from '../../app.module';
 import { Role } from '../../common/enums/role.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
+import { Counter } from '../../modules/shipments/schemas/counter.schema';
 import { Shipment } from '../../modules/shipments/schemas/shipment.schema';
 import { ShipmentStatus } from '../../modules/shipments/shipment-status';
 import { ShipmentsService } from '../../modules/shipments/shipments.service';
@@ -84,8 +85,16 @@ async function seed() {
     }
 
     // 2. Shipments
+    // npm run seed -- --fresh  → delete all shipments + numbering and start again (never in production)
+    if (process.argv.includes('--fresh')) {
+      if (process.env.NODE_ENV === 'production') throw new Error('--fresh is not allowed in production');
+      const counterModel = app.get<Model<Counter>>(getModelToken(Counter.name));
+      const { deletedCount } = await shipmentModel.deleteMany({});
+      await counterModel.deleteMany({ _id: /^shipment-/ });
+      console.log(`🧹 Deleted ${deletedCount} old shipments`);
+    }
     if ((await shipmentModel.countDocuments()) > 0) {
-      console.log('📦 Shipments already exist – skipped (empty the collection to re-seed)');
+      console.log('📦 Shipments already exist – skipped (use: npm run seed -- --fresh)');
       return;
     }
 

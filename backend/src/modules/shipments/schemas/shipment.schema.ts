@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 import { User } from '../../users/schemas/user.schema';
 import { ShipmentStatus } from '../shipment-status';
 
@@ -25,7 +25,7 @@ export class StatusEvent {
   @Prop({ required: true })
   at: Date;
 
-  @Prop({ type: Types.ObjectId, ref: User.name })
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name })
   by?: Types.ObjectId;
 
   @Prop({ trim: true })
@@ -50,7 +50,7 @@ export class Shipment {
   shipmentNumber: string;
 
   // The customer company user. ref → we can .populate() name/company later
-  @Prop({ type: Types.ObjectId, ref: User.name, required: true })
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: User.name, required: true })
   shipper: Types.ObjectId;
 
   @Prop({ type: LocationSchema, required: true })
