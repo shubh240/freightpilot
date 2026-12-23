@@ -5,6 +5,9 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().int().positive().default(4000), // coerce: "4000" (string) → 4000 (number)
+  MONGODB_URI: z.string().startsWith('mongodb', 'MONGODB_URI must be a MongoDB connection string'),
+  DNS_SERVERS: z.string().optional(), // e.g. "8.8.8.8,1.1.1.1" — fixes Atlas SRV lookup on some Windows networks
+
 });
 
 export type Env = z.infer<typeof envSchema>;
