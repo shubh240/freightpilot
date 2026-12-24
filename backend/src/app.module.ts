@@ -13,7 +13,7 @@ import { HealthModule } from './modules/health/health.module';
 import { ShipmentsModule } from './modules/shipments/shipments.module';
 import { UsersModule } from './modules/users/users.module';
 import { QueuesModule } from './queues/queues.module';
-
+import { AiModule } from './modules/ai/ai.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -30,6 +30,7 @@ import { QueuesModule } from './queues/queues.module';
     DatabaseModule,
     QueuesModule,
     AuditModule,
+    AiModule,
     HealthModule,
     UsersModule,
     AuthModule,

@@ -20,9 +20,12 @@
     "test:cov": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --coverage",
     "test:debug": "node --inspect-brk --experimental-vm-modules -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
-    "smoke": "node --env-file=.env scripts/smoke-test.mjs"
+    "smoke": "node --env-file=.env scripts/smoke-test.mjs",
+    "ai:ping": "node --env-file=.env scripts/ai-ping.mjs"
   },
   "dependencies": {
+    "@langchain/core": "^1.5.7",
+    "@langchain/google-genai": "^2.3.12",
     "@nestjs/bullmq": "^12.1.0",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.1.2",

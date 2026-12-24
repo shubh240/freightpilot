@@ -13,6 +13,11 @@ const envSchema = z.object({
   // Job queue. Local Docker: redis://localhost:6379 · Upstash (prod): rediss://default:<token>@<host>:6379
   REDIS_URL: z.string().startsWith('redis', 'REDIS_URL must start with redis:// or rediss://').default('redis://localhost:6379'),
   UPLOAD_DIR: z.string().default('./uploads'), // where uploaded files are saved (local disk for now)
+  // AI (Google Gemini, free key from aistudio.google.com). Optional: without a key the AI parts
+  // are switched off and documents simply go to human review – the rest of the app still works.
+  GOOGLE_API_KEY: z.string().min(20).optional(),
+  GEMINI_MODEL: z.string().optional(), // copy the exact model name from AI Studio (a "flash" model = fast + free)
+  GEMINI_FALLBACK_MODEL: z.string().optional(), // used when the main model is busy (503) – e.g. a "flash-lite" model
 });
 
 export type Env = z.infer<typeof envSchema>;
