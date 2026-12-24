@@ -4,7 +4,9 @@ import { Suspense } from 'react';
 import { STATUS_LABEL, StatusBadge } from '@/components/status-badge';
 import { ApiError, apiFetch } from '@/lib/api';
 import { getCurrentUser, isStaff } from '@/lib/auth';
+import { DocumentsSection } from './documents-section';
 import { OpsPanel } from './ops-panel';
+import { PaymentReleaseButton } from './payment-button';
 import { formatDate, formatDateTime, formatINR, formatWeight } from '@/lib/format';
 import type { Shipment } from '@/lib/types';
 
@@ -64,7 +66,14 @@ async function ShipmentDetail({ params }: Pick<PageProps<'/shipments/[id]'>, 'pa
           <Row label="Freight" value={formatINR(s.freightAmount)} />
           <Row label="Advance paid" value={formatINR(s.advancePaid)} />
           <Row label="Balance due" value={formatINR(balance)} strong />
+          <Row
+            label="Balance payment"
+            value={s.paymentStatus === 'released' ? `Released ${formatDate(s.paymentReleasedAt)}` : 'Pending'}
+          />
           {s.ewayBillNumber && <Row label="E-way bill" value={s.ewayBillNumber} />}
+          {isStaff(user) && s.status === 'delivered' && s.paymentStatus === 'pending' && (
+            <PaymentReleaseButton shipmentId={s.id} />
+          )}
         </Card>
 
         <Card title="Truck & driver">
@@ -82,6 +91,11 @@ async function ShipmentDetail({ params }: Pick<PageProps<'/shipments/[id]'>, 'pa
 
       {/* key = status → after a change the forms start fresh with the new options */}
       {isStaff(user) && <OpsPanel key={s.status} shipment={s} />}
+
+      {/* Own Suspense: the rest of the page shows while documents load */}
+      <Suspense fallback={<div className="h-32 animate-pulse rounded-xl bg-slate-100" />}>
+        <DocumentsSection shipmentId={s.id} isStaff={isStaff(user)} />
+      </Suspense>
 
       <Card title="Timeline">
         <ol className="relative ml-2 border-l border-slate-200">

@@ -3,12 +3,16 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, QueryFilter, Types } from 'mongoose';
 import { Role } from '../../common/enums/role.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
 import { escapeRegex } from '../../common/utils/escape-regex';
+import { ApprovalType } from '../approvals/approval.types';
+import { ApprovalsService } from '../approvals/approvals.service';
+import { AuditService } from '../audit/audit.service';
 import { UsersService } from '../users/users.service';
 import { AssignVehicleDto } from './dto/assign-vehicle.dto';
 import { CreateShipmentDto } from './dto/create-shipment.dto';
@@ -22,12 +26,21 @@ import { ALLOWED_TRANSITIONS, ShipmentStatus } from './shipment-status';
 const SHIPPER_FIELDS = 'name email companyName';
 
 @Injectable()
-export class ShipmentsService {
+export class ShipmentsService implements OnModuleInit {
   constructor(
     @InjectModel(Shipment.name) private readonly shipmentModel: Model<Shipment>,
     @InjectModel(Counter.name) private readonly counterModel: Model<Counter>,
     private readonly usersService: UsersService,
+    private readonly approvals: ApprovalsService,
+    private readonly audit: AuditService,
   ) {}
+
+  /** Runs once at startup: tell ApprovalsService what "approve payment release" means */
+  onModuleInit() {
+    this.approvals.registerHandler(ApprovalType.PaymentRelease, async (approval, decision) => {
+      if (decision === 'approved') await this.markPaymentReleased(String(approval.shipment), String(approval._id));
+    });
+  }
 
   async create(dto: CreateShipmentDto, user: AuthUser): Promise<ShipmentDocument> {
     const shipperId = await this.resolveShipperId(dto.shipperId, user);
@@ -50,6 +63,13 @@ export class ShipmentsService {
       ewayBillNumber: dto.ewayBillNumber,
       status: ShipmentStatus.Booked,
       statusHistory: [{ status: ShipmentStatus.Booked, at: new Date(), by: user.id, note: 'Shipment booked' }],
+    });
+    await this.audit.log({
+      actor: user,
+      action: 'shipment.created',
+      entityType: 'shipment',
+      entityId: shipment._id,
+      meta: { shipmentNumber: shipment.shipmentNumber },
     });
     return shipment.populate('shipper', SHIPPER_FIELDS);
   }
@@ -110,6 +130,13 @@ export class ShipmentsService {
     shipment.driverName = dto.driverName;
     shipment.driverPhone = dto.driverPhone;
     await shipment.save();
+    await this.audit.log({
+      actor: user,
+      action: 'shipment.vehicle_assigned',
+      entityType: 'shipment',
+      entityId: shipment._id,
+      meta: { vehicleNumber: shipment.vehicleNumber, driverName: dto.driverName },
+    });
     return shipment;
   }
 
@@ -142,7 +169,68 @@ export class ShipmentsService {
       .exec();
 
     if (!updated) throw new ConflictException('Shipment was updated by someone else, please refresh');
+    await this.audit.log({
+      actor: user,
+      action: 'shipment.status_changed',
+      entityType: 'shipment',
+      entityId: updated._id,
+      meta: { from, to, note: dto.note },
+    });
     return updated;
+  }
+
+  /**
+   * "Maker" step: ops asks to release the balance payment.
+   * Nothing is paid here – it only creates a pending approval for ANOTHER person (checker).
+   * Later the AI agent will call the same thing with requestedBy: { type: 'ai' }.
+   */
+  async requestPaymentRelease(id: string, user: AuthUser) {
+    const s = await this.findOne(id, user);
+    if (s.status !== ShipmentStatus.Delivered) {
+      throw new BadRequestException('Payment can be released only after delivery');
+    }
+    if (s.paymentStatus === 'released') throw new BadRequestException('Payment already released');
+
+    const balance = s.freightAmount - s.advancePaid;
+    return this.approvals.create({
+      type: ApprovalType.PaymentRelease,
+      shipmentId: s._id,
+      title: `Release ₹${balance.toLocaleString('en-IN')} balance for ${s.shipmentNumber}`,
+      reason: 'Shipment delivered',
+      payload: { amount: balance },
+      requestedBy: { type: 'user', user },
+    });
+  }
+
+  /** Only called by the approval handler – never directly from an API route */
+  private async markPaymentReleased(shipmentId: string, approvalId: string) {
+    const updated = await this.shipmentModel.findOneAndUpdate(
+      { _id: shipmentId, status: ShipmentStatus.Delivered, paymentStatus: 'pending' },
+      { $set: { paymentStatus: 'released', paymentReleasedAt: new Date() } },
+    );
+    if (!updated) throw new ConflictException('Shipment is not in a state where payment can be released');
+    await this.audit.log({
+      actor: 'system',
+      action: 'shipment.payment_released',
+      entityType: 'shipment',
+      entityId: updated._id,
+      meta: { approvalId, amount: updated.freightAmount - updated.advancePaid },
+    });
+  }
+
+  /**
+   * For background workers and the AI (no logged-in user).
+   * ⚠️ No access check – never call this from a controller with user input.
+   */
+  async getSummaryInternal(id: string) {
+    const s = await this.shipmentModel.findById(id).select('shipmentNumber origin destination weightKg').lean();
+    if (!s) throw new NotFoundException('Shipment not found');
+    return {
+      shipmentNumber: s.shipmentNumber,
+      origin: `${s.origin.city}, ${s.origin.state}`,
+      destination: `${s.destination.city}, ${s.destination.state}`,
+      weightKg: s.weightKg,
+    };
   }
 
   // ---------- helpers ----------

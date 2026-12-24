@@ -4,6 +4,7 @@
  * - 4 users: admin, ops, 2 shipper companies (password = SEED_PASSWORD from .env)
  * - 12 shipments in different states, made through ShipmentsService,
  *   so the demo data follows the same rules as the real API.
+ * - demo approvals (payment releases + 1 dispute reply) as if the AI had asked for them
  *
  * Safe to run again: users are upserted by email, shipments are only added
  * if the shipments collection is empty.
@@ -16,6 +17,11 @@ import { Model } from 'mongoose';
 import { AppModule } from '../../app.module';
 import { Role } from '../../common/enums/role.enum';
 import { AuthUser } from '../../common/interfaces/auth-user.interface';
+import { ApprovalType } from '../../modules/approvals/approval.types';
+import { ApprovalsService } from '../../modules/approvals/approvals.service';
+import { Approval } from '../../modules/approvals/schemas/approval.schema';
+import { AuditLog } from '../../modules/audit/schemas/audit-log.schema';
+import { FreightDocument } from '../../modules/documents/schemas/document.schema';
 import { Counter } from '../../modules/shipments/schemas/counter.schema';
 import { Shipment } from '../../modules/shipments/schemas/shipment.schema';
 import { ShipmentStatus } from '../../modules/shipments/shipment-status';
@@ -91,7 +97,11 @@ async function seed() {
       const counterModel = app.get<Model<Counter>>(getModelToken(Counter.name));
       const { deletedCount } = await shipmentModel.deleteMany({});
       await counterModel.deleteMany({ _id: /^shipment-/ });
-      console.log(`🧹 Deleted ${deletedCount} old shipments`);
+      // Everything that hangs off shipments goes too (files on disk in ./uploads are left alone)
+      for (const name of [Approval.name, FreightDocument.name, AuditLog.name]) {
+        await app.get<Model<unknown>>(getModelToken(name)).deleteMany({});
+      }
+      console.log(`🧹 Deleted ${deletedCount} old shipments + their approvals, documents, audit logs`);
     }
     if ((await shipmentModel.countDocuments()) > 0) {
       console.log('📦 Shipments already exist – skipped (use: npm run seed -- --fresh)');
@@ -101,6 +111,7 @@ async function seed() {
     const ops: AuthUser = { id: saved['ops@freightpilot.dev'], email: 'ops@freightpilot.dev', role: Role.Ops };
     const shipperIds = [saved['patel.textiles@freightpilot.dev'], saved['ganesh.chem@freightpilot.dev']];
 
+    const created: { id: string; number: string; status: ShipmentStatus; r: (typeof ROUTES)[number] }[] = [];
     for (let i = 0; i < 12; i++) {
       const r = ROUTES[i % ROUTES.length];
       const s = await shipments.create(
@@ -127,7 +138,40 @@ async function seed() {
         await shipments.updateStatus(s.id as string, { status }, ops);
       }
       console.log(`📦 ${s.shipmentNumber}  ${r.o[0]} → ${r.d[0]}  [${journey.at(-1) ?? 'booked'}]`);
+      created.push({ id: s.id as string, number: s.shipmentNumber, status: journey.at(-1) ?? ShipmentStatus.Booked, r });
     }
+
+    // 3. Demo approvals – what the AI agent will create later, so the Approvals page has data today
+    const approvals = app.get(ApprovalsService);
+    const delivered = created.filter((c) => c.status === ShipmentStatus.Delivered);
+    for (const c of delivered) {
+      const balance = c.r.amt - Math.round(c.r.amt * 0.3);
+      await approvals.create({
+        type: ApprovalType.PaymentRelease,
+        shipmentId: c.id,
+        title: `Release ₹${balance.toLocaleString('en-IN')} balance for ${c.number}`,
+        reason: 'POD received, delivered on time, no open disputes',
+        payload: { amount: balance },
+        requestedBy: { type: 'ai' },
+      });
+    }
+    const inTransit = created.find((c) => c.status === ShipmentStatus.InTransit);
+    if (inTransit) {
+      await approvals.create({
+        type: ApprovalType.DisputeReply,
+        shipmentId: inTransit.id,
+        title: `Reply to delay complaint on ${inTransit.number}`,
+        reason: 'Customer asked why delivery is 1 day late',
+        payload: {
+          customerMessage: 'Our goods were promised yesterday. Why the delay?',
+          replyText:
+            'Dear customer, your consignment is crossing the state border checkpost and is expected to reach ' +
+            `${inTransit.r.d[0]} by tomorrow evening. We regret the delay and will share live updates.`,
+        },
+        requestedBy: { type: 'ai' },
+      });
+    }
+    console.log(`✅ ${delivered.length + (inTransit ? 1 : 0)} demo approvals waiting`);
   } finally {
     await app.close(); // closes the DB connection so the script can exit
   }

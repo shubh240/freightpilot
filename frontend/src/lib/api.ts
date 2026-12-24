@@ -28,7 +28,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
   const res = await fetch(`${BACKEND_URL}${path}`, {
     ...init,
     headers: {
-      'Content-Type': 'application/json',
+      // JSON bodies need this header. For file uploads (FormData) we must NOT set it –
+      // fetch adds "multipart/form-data; boundary=…" by itself.
+      ...(typeof init.body === 'string' && { 'Content-Type': 'application/json' }),
       ...(token && { Authorization: `Bearer ${token}` }),
       ...init.headers,
     },
@@ -44,4 +46,12 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     throw new ApiError(res.status, msg ?? 'Something went wrong');
   }
   return body as T;
+}
+
+/** Raw response – for streaming files (documents) straight through to the browser */
+export async function apiFetchRaw(path: string): Promise<Response> {
+  const token = await getSessionToken();
+  return fetch(`${BACKEND_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
 }

@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { InjectConnection } from '@nestjs/mongoose';
 import { Connection, ConnectionStates } from 'mongoose';
+import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
 
 /**
@@ -10,6 +11,7 @@ import { Public } from '../../common/decorators/public.decorator';
  * It also checks the database, because "server up but DB down" is still broken.
  */
 @Public() // uptime monitors have no login
+@SkipThrottle() // monitors ping often – never block them
 @Controller('health')
 export class HealthController {
   // Nest injects the Mongoose connection (dependency injection)

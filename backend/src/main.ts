@@ -1,5 +1,6 @@
 import { setServers } from 'node:dns';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import helmet from 'helmet';
@@ -13,8 +14,11 @@ async function bootstrap() {
     setServers(process.env.DNS_SERVERS.split(','));
   }
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
+
+  // Behind Render's proxy: trust 1 hop so req.ip is the real caller, not the proxy
+  app.set('trust proxy', 1);
 
   // 1. Security headers (hide "X-Powered-By: Express", block clickjacking, etc.)
   app.use(helmet());

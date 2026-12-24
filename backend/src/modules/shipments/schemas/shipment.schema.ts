@@ -99,6 +99,13 @@ export class Shipment {
 
   @Prop()
   deliveredAt?: Date;
+
+  // Balance payment: only becomes "released" after a human approves it (HITL)
+  @Prop({ type: String, enum: ['pending', 'released'], default: 'pending' })
+  paymentStatus: 'pending' | 'released';
+
+  @Prop()
+  paymentReleasedAt?: Date;
 }
 
 export const ShipmentSchema = SchemaFactory.createForClass(Shipment);

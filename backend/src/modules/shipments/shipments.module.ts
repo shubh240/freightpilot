@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { ApprovalsModule } from '../approvals/approvals.module';
 import { UsersModule } from '../users/users.module';
 import { Counter, CounterSchema } from './schemas/counter.schema';
 import { Shipment, ShipmentSchema } from './schemas/shipment.schema';
@@ -13,6 +14,7 @@ import { ShipmentsService } from './shipments.service';
       { name: Counter.name, schema: CounterSchema },
     ]),
     UsersModule, // to check that shipperId is a real shipper
+    ApprovalsModule, // payment release needs a human approval
   ],
   controllers: [ShipmentsController],
   providers: [ShipmentsService],

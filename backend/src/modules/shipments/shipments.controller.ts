@@ -47,6 +47,13 @@ export class ShipmentsController {
     return this.shipmentsService.assignVehicle(id, dto, user);
   }
 
+  /** POST /api/v1/shipments/:id/payment-release – ops asks; a DIFFERENT person must approve */
+  @Roles(Role.Ops, Role.Admin)
+  @Post(':id/payment-release')
+  requestPaymentRelease(@Param('id', ParseObjectIdPipe) id: string, @CurrentUser() user: AuthUser) {
+    return this.shipmentsService.requestPaymentRelease(id, user);
+  }
+
   /** PATCH /api/v1/shipments/:id/status – ops/admin move it forward */
   @Roles(Role.Ops, Role.Admin)
   @Patch(':id/status')

@@ -49,3 +49,12 @@ check('Bad id gives 400, not 500', r3.status === 400, `${r3.status} ${r3.data.me
 
 const r4 = await call('GET', '/shipments');
 check('No token gives 401', r4.status === 401, `${r4.status} ${r4.data.message}`);
+
+const pending = await call('GET', '/approvals?status=pending', ops);
+check('Ops sees pending approvals', pending.status === 200 && pending.data.total > 0, `${pending.data.total} pending`);
+
+const r5 = await call('GET', '/approvals', shipper);
+check('Shipper cannot see approvals (403)', r5.status === 403, String(r5.status));
+
+const audit = await call('GET', '/audit?limit=1', ops);
+check('Audit log is readable by ops', audit.status === 200 && audit.data.total > 0, `${audit.data.total} entries`);

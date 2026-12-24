@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { logout } from '@/app/actions/auth';
-import { getCurrentUser } from '@/lib/auth';
+import { apiFetch } from '@/lib/api';
+import { getCurrentUser, isStaff } from '@/lib/auth';
 
 /**
  * (app) in brackets = a "route group": it groups pages under one layout
@@ -21,9 +22,9 @@ export default function AppLayout({ children }: LayoutProps<'/'>) {
               <Link href="/shipments" className="hover:text-slate-900">
                 Shipments
               </Link>
-              {/* Role-based link → needs the user → inside Suspense */}
+              {/* Role-based links → need the user → inside Suspense */}
               <Suspense fallback={null}>
-                <AdminLinks />
+                <RoleLinks />
               </Suspense>
             </nav>
           </div>
@@ -38,13 +39,30 @@ export default function AppLayout({ children }: LayoutProps<'/'>) {
   );
 }
 
-async function AdminLinks() {
+async function RoleLinks() {
   const user = await getCurrentUser(); // cached: same request as UserMenu → one backend call
-  if (user.role !== 'admin') return null;
+  if (!isStaff(user)) return null; // shippers only see Shipments
+
+  // Small red badge with the number of decisions waiting
+  const { total: pending } = await apiFetch<{ total: number }>('/approvals?status=pending&limit=1');
+
   return (
-    <Link href="/users" className="hover:text-slate-900">
-      Users
-    </Link>
+    <>
+      <Link href="/approvals" className="flex items-center gap-1 hover:text-slate-900">
+        Approvals
+        {pending > 0 && (
+          <span className="rounded-full bg-red-500 px-1.5 text-xs font-semibold text-white">{pending}</span>
+        )}
+      </Link>
+      <Link href="/audit" className="hover:text-slate-900">
+        Audit log
+      </Link>
+      {user.role === 'admin' && (
+        <Link href="/users" className="hover:text-slate-900">
+          Users
+        </Link>
+      )}
+    </>
   );
 }
 
